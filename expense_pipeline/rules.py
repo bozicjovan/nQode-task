@@ -2,6 +2,7 @@
 from dataclasses import dataclass
 from decimal import Decimal
 
+from .document_check import find_document_problems
 from .extraction import money
 from .loader import Claim
 
@@ -54,6 +55,11 @@ def decide(claim: Claim, text: str, facts: dict, duplicate_ids: list[str], polic
 def check_policy(claim, text, facts, total, limits):
     rejections, reviews = [], []
     items = facts["items"]
+
+    problems = find_document_problems(text)
+    if problems:
+        reviews.append(f"The document may not be a valid receipt: {'; '.join(problems)}. "
+                       "Ask the employee for the original.")
 
     def spent(*categories):
         return sum((money(i["amount"]) for i in items if i["category"] in categories), Decimal(0))

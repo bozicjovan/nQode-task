@@ -42,17 +42,20 @@ The pipeline uses Google Gemini, model `gemini-flash-lite-latest`, through its R
 ## How it arrives at the results
 
 1. **Load.** Claims come from `claims.csv`, text from the PDFs (`pypdf`), limits and rules from `policy.json`.
-2. **Extract facts with AI.** There is one request per claim. The model returns the total, the line items
+2. **Check that it is a receipt.** Code looks for a title, the seller's tax ID, a document number and date with
+   the same year, line items and a total, and checks the arithmetic. If anything is missing or inconsistent, the
+   claim cannot be approved. A document without a total, such as a CV, goes to `MANUAL_REVIEW` without an AI call.
+3. **Extract facts with AI.** There is one request per claim. The model returns the total, the line items
    (category, alcohol, personal use, nights), the type of transport, the client's name, and whether the
    business purpose is clear, missing or doubtful. It does not make the decision.
-3. **Check the answer.** The total must equal the total printed in the PDF, and the line items must add up to
+4. **Check the answer.** The total must equal the total printed in the PDF, and the line items must add up to
    it. If not, the model is asked again with the error described, up to three attempts in total.
-4. **Decide in code.** `rules.py` applies the policy:
+5. **Decide in code.** `rules.py` applies the policy:
    - A duplicate or a credit note always goes to `MANUAL_REVIEW`.
    - Otherwise, any broken rule means `REJECTED`.
    - Otherwise, anything a person must judge means `MANUAL_REVIEW`.
    - Otherwise, the claim is `APPROVED`.
-5. **Save** `results.csv`. The explanation is built from the rule that decided the claim.
+6. **Save** `results.csv`. The explanation is built from the rule that decided the claim.
 
 The split is deliberate. Understanding text ("is this seller a hotel, or did it rent out a meeting room?") needs
 a model. Comparing amounts with limits does not, and in code it is exact, repeatable and testable.
@@ -120,6 +123,8 @@ For each change to the prompt or model I would:
 - Read scanned documents and photos by sending the image to the model.
 - Convert other currencies using the rate on the document date. They now go to manual review.
 - Detect near-duplicates, such as two different scans of one receipt.
-- Extend the golden set with mixed receipts, other languages and other layouts. The printed total check
-  currently expects a `TOTAL ... EUR` line and is skipped when there is none.
+- Extend the golden set with mixed receipts, other languages and other layouts. The receipt check
+  expects the English labels used in these documents, so other layouts now go to manual review.
+- Verify the seller's tax ID in a public register. The receipt check finds incomplete documents, but not a
+  well-made forgery.
 - Give reviewers a simple screen with the document next to the explanation.

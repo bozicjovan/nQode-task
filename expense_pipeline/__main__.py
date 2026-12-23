@@ -8,6 +8,7 @@ from collections import Counter, defaultdict
 from decimal import Decimal
 from pathlib import Path
 
+from .document_check import find_document_problems
 from .extraction import extract_facts
 from .gemini import DEFAULT_URL, FatalModelError, GeminiClient, ModelError
 from .loader import load_claims, load_env, load_policy, printed_total, read_pdf
@@ -53,7 +54,13 @@ def main() -> int:
     for number, claim in enumerate(claims, 1):
         text = texts.get(claim.id, "")
         error = errors.get(claim.id) or fatal
-        if not error:
+        result = None
+        if text and printed_total(text) is None:
+            # Without a printed total nothing the model says about the amount can be verified.
+            result = Result(claim.id, "other", claim.amount, MANUAL_REVIEW, (
+                f"The document does not look like a receipt: {'; '.join(find_document_problems(text))}. "
+                "Check the attached file and ask the employee for the receipt; the amount is the claimed one."))
+        elif not error:
             try:
                 facts = extract_facts(client, claim, text, policy)
                 others = [i for i in same_document[fingerprint(text)] if i != claim.id]
@@ -62,7 +69,7 @@ def main() -> int:
                 error = fatal = str(exc)
             except ModelError as exc:
                 error = str(exc)
-        if error:
+        if result is None:
             errors[claim.id] = error
             total = printed_total(text)
             result = Result(claim.id, "other", claim.amount if total is None else total, MANUAL_REVIEW,

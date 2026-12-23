@@ -6,6 +6,7 @@ from decimal import Decimal
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
+from expense_pipeline.document_check import find_document_problems
 from expense_pipeline.extraction import find_problem
 from expense_pipeline.gemini import FatalModelError, GeminiClient, ModelError
 from expense_pipeline.loader import Claim, load_policy
@@ -14,18 +15,27 @@ from expense_pipeline.rules import decide
 POLICY = load_policy(Path(__file__).resolve().parent.parent / "policy.json")
 
 
+RECEIPT = """Shop Ltd
+Tax ID 123456789
+RECEIPT   No. 123/2026
+Date: 01 Dec 2026   Time: 12:00
+Item   Qty   Price   Amount
+Soup   2   5.00   10.00
+TOTAL   10.00 EUR"""
+
+
 def item(amount, category, **extra):
     return {"description": "thing", "amount": amount, "category": category, "is_alcohol": False,
             "is_personal": False, "nights": 0, **extra}
 
 
-def run(*items, claimed=None, duplicates=(), description="Business trip", **facts):
+def run(*items, claimed=None, duplicates=(), description="Business trip", text=RECEIPT, **facts):
     total = sum(i["amount"] for i in items)
     data = {"document_type": "receipt", "vendor": "V", "document_number": "1", "currency": "EUR",
             "total": total, "items": list(items), "transport_kind": "none", "client_meal": False,
             "client_name": "", "purpose_note": "note", "business_purpose": "clear", **facts}
     claim = Claim("1", "E", "2026-12-01", Decimal(str(total if claimed is None else claimed)), description, "d.pdf")
-    return decide(claim, "", data, list(duplicates), POLICY)
+    return decide(claim, text, data, list(duplicates), POLICY)
 
 
 class RulesTest(unittest.TestCase):
@@ -71,6 +81,31 @@ class RulesTest(unittest.TestCase):
 
     def test_category_with_largest_total_wins(self):
         self.assertEqual(run(item(40, "software"), item(30, "equipment"), item(30, "equipment")).category, "equipment")
+
+
+class DocumentCheckTest(unittest.TestCase):
+    def test_complete_receipt_passes(self):
+        self.assertEqual(find_document_problems(RECEIPT), [])
+
+    def test_each_defect_is_reported(self):
+        defects = {
+            ("Tax ID 123456789", ""): "tax ID",
+            ("RECEIPT ", ""): "not titled",
+            ("No. 123/2026", ""): "number is missing",
+            ("No. 123/2026", "No. 123/2025"): "year",
+            ("Date: 01 Dec 2026", ""): "date is missing",
+            ("Soup   2   5.00   10.00", ""): "no line items",
+            ("5.00   10.00", "4.00   10.00"): "quantity times price",
+            ("TOTAL   10.00 EUR", ""): "total is missing",
+            ("TOTAL   10.00", "TOTAL   90.00"): "add up",
+        }
+        for (old, new), expected in defects.items():
+            with self.subTest(expected):
+                self.assertIn(expected, " ".join(find_document_problems(RECEIPT.replace(old, new))))
+
+    def test_other_document_is_never_approved(self):
+        result = run(item(10, "meal"), text="Curriculum vitae")
+        self.assertEqual(result.decision, "MANUAL_REVIEW")
 
 
 class ValidationTest(unittest.TestCase):

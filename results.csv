@@ -31,7 +31,7 @@ id,category,amount_eur,decision,reasoning
 30,equipment,530.00,MANUAL_REVIEW,"Equipment, software and services cost 530.00 EUR, over the 200 EUR limit for automatic approval. Check that the purchase was needed and agreed in advance."
 31,services,35.00,APPROVED,"The 35.00 EUR purchase is within the 200 EUR limit. The amount matches the document (""Coworking space, workday in Ljubljana"")."
 32,transport,12.00,APPROVED,"Public transport is always approved. The amount matches the document (""Bus to Belgrade, client meeting"")."
-33,transport,12.00,MANUAL_REVIEW,"The stated purpose ""Taxi, business meeting"" is doubtful: A taxi ride at 03:10 on a Saturday morning is implausible for a standard business meeting. Check with the employee what it was for."
+33,transport,12.00,MANUAL_REVIEW,"The stated purpose ""Taxi, business meeting"" is doubtful: A business meeting taxi ride at 03:10 on a Saturday is implausible for normal work activities. Check with the employee what it was for."
 34,equipment,150.00,APPROVED,"The 150.00 EUR purchase is within the 200 EUR limit. The amount matches the document (""Monitor for work"")."
 35,software,-12.00,MANUAL_REVIEW,This credit note from CloudNote Ltd is for -12.00 EUR. Check that the original purchase was reimbursed and that the refund is deducted from it.
 36,services,120.00,APPROVED,"The 120.00 EUR purchase is within the 200 EUR limit. The amount matches the document (""Room for a team workshop"")."
